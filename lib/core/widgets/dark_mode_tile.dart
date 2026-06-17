@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:test123/core/cubit/theme_cubit.dart';
+import 'package:plantidentifier/core/cubit/theme_cubit.dart';
 
 class DarkModeTile extends StatelessWidget {
   const DarkModeTile({super.key});

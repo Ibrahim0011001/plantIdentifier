@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:test123/features/community/data/model/community_post_model.dart';
-import 'package:test123/features/community/presentaion/cubit/community_cubit.dart';
+import 'package:plantidentifier/features/community/data/model/community_post_model.dart';
+import 'package:plantidentifier/features/community/presentaion/cubit/community_cubit.dart';
 
 class VoteBox extends StatelessWidget {
   final CommunityPostModel post;
@@ -62,11 +62,11 @@ class VoteBox extends StatelessWidget {
   String _getDisplayText(String key) {
     switch (key) {
       case 'poisonous':
-        return '☠️ Poisonous';
+        return 'Poisonous';
       case 'notPoisonous':
-        return '✅ Safe';
+        return 'Safe';
       case 'allergic':
-        return '🤧 Allergic';
+        return 'Allergic';
       default:
         return key;
     }

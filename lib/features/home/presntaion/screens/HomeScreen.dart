@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:test123/features/home/presntaion/screens/pages/CameraScreen.dart';
-import 'package:test123/features/community/presentaion/screens/Community.dart';
-import 'package:test123/features/home/presntaion/screens/pages/Saved.dart';
-import 'package:test123/features/home/presntaion/screens/pages/setting.dart';
+import 'package:plantidentifier/features/home/presntaion/screens/Saved/Saved_screen.dart';
+import 'package:plantidentifier/features/home/presntaion/screens/camera/CameraScreen.dart';
+import 'package:plantidentifier/features/community/presentaion/screens/Community_screen.dart';
+import 'package:plantidentifier/features/home/presntaion/screens/settings/setting_screen.dart';
 
 
 class HomeScreen extends StatefulWidget {
@@ -14,13 +14,11 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
-
   final List<Widget> _pages =  [
     CameraPage(),
      SavedPlantsScreen(), CommunityScreen(),
    SettingsPage(),
   ];
-
   void _onItemTapped(int index) {
     setState(() {
       _selectedIndex = index;
@@ -31,11 +29,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Plant Identifier 🌱'),
+        title: const Text('Plant Guard '),
         centerTitle: true,
         backgroundColor: Colors.green,
       ),
-      body: IndexedStack( // 🔥 أفضل من List access مباشرة
+      body: IndexedStack( 
         index: _selectedIndex,
         children: _pages,
       ),

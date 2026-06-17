@@ -1,81 +1,23 @@
-/*class PlantResultModel {
-  final String name;
-  final bool poisonous;
-  final double confidence;
-  final String category;
-  final List<String> safety;
-  final String imageUrl;
-   final String userId;
-  final Map<String, double>? location; // 👈 الجديد
-
-  PlantResultModel({
-       required this.userId,
-    required this.name,
-    required this.poisonous,
-    required this.confidence,
-    required this.category,
-    required this.safety,
-    required this.imageUrl,
-    this.location,
-  });
-
-  PlantResultModel copyWith({
-    Map<String, double>? location,
-  }) {
-    return PlantResultModel(
-      userId: userId,
-      name: name,
-      poisonous: poisonous,
-      confidence: confidence,
-      category: category,
-      safety: safety,
-      imageUrl: imageUrl,
-      location: location ?? this.location,
-    );
-  }
-
-  Map<String, dynamic> toMap() {
-    return {
-      "name": name,
-      "poisonous": poisonous,
-      "confidence": confidence,
-      "category": category,
-      "safety": safety,
-      "imageUrl": imageUrl,
-      "location": location, 
-       'userId': userId,// 👈 مهم عشان Firestore
-    };
-  }
- factory PlantResultModel.fromMap(Map<String, dynamic> map) {
-  return PlantResultModel(
-    userId: map['userId'] ?? '', 
-    name: map['name'],
-    poisonous: map['poisonous'],
-    confidence: map['confidence'],
-    category: map['category'],
-    safety: List<String>.from(map['safety'] ?? []),
-    imageUrl: map['imageUrl'],
-  );
-}
-}*/
-// lib/features/home/data/model/plant_user_model.dart
 class PlantResultModel {
   final String userId;
   final String name;
   final bool poisonous;
+  final double toxicPercent;
+  final double nonToxicPercent;
   final double confidence;
-  final String category;
-  final List<String> safety;
+  final String plantStatus;
+  final String advice;
   final String imageUrl;
-  final Map<String, double>? location;
-
+  final Map<String, dynamic>? location;
   PlantResultModel({
     required this.userId,
     required this.name,
     required this.poisonous,
+    required this.toxicPercent,
+    required this.nonToxicPercent,
     required this.confidence,
-    required this.category,
-    required this.safety,
+    required this.plantStatus,
+    required this.advice,
     required this.imageUrl,
     this.location,
   });
@@ -84,10 +26,12 @@ class PlantResultModel {
     return {
       "userId": userId,
       "name": name,
-      "poisonous": poisonous,
-      "confidence": confidence,
-      "category": category,
-      "safety": safety,
+      "is_poisonous": poisonous,
+      "toxic_percent": toxicPercent,
+      "Non-toxic_percent": nonToxicPercent,
+      "confidence_percent": confidence,
+      "plant_status": plantStatus,
+      "advice": advice,
       "imageUrl": imageUrl,
       "location": location,
     };
@@ -97,24 +41,44 @@ class PlantResultModel {
     return PlantResultModel(
       userId: map['userId'] ?? '',
       name: map['name'] ?? 'Unknown Plant',
-      poisonous: map['poisonous'] ?? false,
-      confidence: (map['confidence'] as num).toDouble(),
-      category: map['category'] ?? 'AI identified',
-      safety: List<String>.from(map['safety'] ?? []),
+      poisonous: map['is_poisonous'] ?? false,
+      toxicPercent: (map['toxic_percent'] as num?)?.toDouble() ?? 
+                    (map['toxicPercent'] as num?)?.toDouble() ?? 0.0,
+      nonToxicPercent: (map['Non-toxic_percent'] as num?)?.toDouble() ??
+                       (map['nonToxicPercent'] as num?)?.toDouble() ?? 0.0,
+      confidence: (map['confidence_percent'] as num?)?.toDouble() ??
+                  (map['confidence'] as num?)?.toDouble() ?? 0.0,
+      plantStatus: map['plant_status'] ?? 'Unknown',
+      advice: map['advice'] ?? 'Stay away and call emergency if touched.',
       imageUrl: map['imageUrl'] ?? '',
-      location: map['location'] != null ? Map<String, double>.from(map['location']) : null,
+        location: map['location'] != null 
+          ? Map<String, dynamic>.from(map['location'])  // ✅ تغيير إلى dynamic
+          : null,
     );
   }
 
-  PlantResultModel copyWith({Map<String, double>? location}) {
+  PlantResultModel copyWith({
+    String? userId,
+    String? name,
+    bool? poisonous,
+    double? toxicPercent,
+    double? nonToxicPercent,
+    double? confidence,
+    String? plantStatus,
+    String? advice,
+    String? imageUrl,
+      Map<String, dynamic>? location
+  }) {
     return PlantResultModel(
-      userId: userId,
-      name: name,
-      poisonous: poisonous,
-      confidence: confidence,
-      category: category,
-      safety: safety,
-      imageUrl: imageUrl,
+      userId: userId ?? this.userId,
+      name: name ?? this.name,
+      poisonous: poisonous ?? this.poisonous,
+      toxicPercent: toxicPercent ?? this.toxicPercent,
+      nonToxicPercent: nonToxicPercent ?? this.nonToxicPercent,
+      confidence: confidence ?? this.confidence,
+      plantStatus: plantStatus ?? this.plantStatus,
+      advice: advice ?? this.advice,
+      imageUrl: imageUrl ?? this.imageUrl,
       location: location ?? this.location,
     );
   }

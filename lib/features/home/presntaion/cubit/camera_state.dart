@@ -9,7 +9,6 @@ class CameraLoading extends CameraState {}
 class CameraSuccess extends CameraState {
   final PlantResultModel result;
 
-  var imagePath;
   CameraSuccess(this.result);
 }
 

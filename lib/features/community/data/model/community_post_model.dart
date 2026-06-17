@@ -1,16 +1,15 @@
-import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class CommunityPostModel {
-  final String id; // معرف البوست من Firestore
-  final String userId; // معرف المستخدم الذي أنشأ البوست
+  final String id; 
+  final String userId; 
   final String userName;
   final String description;
   final String? imageUrl;
   final Map<String, int> votes;
-  final Map<String, bool> userVotes; // لتتبع تصويت المستخدم الحالي
+  final Map<String, bool> userVotes; 
   final DateTime timestamp;
 
   CommunityPostModel({
@@ -115,4 +114,6 @@ CommunityPostModel copyWith({
         "userVotes": userVotes,
         "timestamp": FieldValue.serverTimestamp(),
       };
-}
+}// ignore_for_file: avoid_print
+
+

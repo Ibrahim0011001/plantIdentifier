@@ -1,129 +1,198 @@
-// ignore_for_file: avoid_print
-
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import 'package:test123/features/community/data/model/comment_model.dart';
+import 'package:image_picker/image_picker.dart';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:plantidentifier/features/community/data/model/comment_model.dart';
+
 import '../model/community_post_model.dart';
 
 class CommunityRepo {
   final FirebaseFirestore firestore;
+
   final FirebaseAuth auth;
 
   CommunityRepo(this.firestore, this.auth);
-Future<String> uploadImage(String filePath) async {
-  try {
-    File file = File(filePath);
-    // إنشاء اسم فريد للصورة باستخدام الوقت الحالي
-    String fileName = 'posts/${DateTime.now().millisecondsSinceEpoch}.jpg';
-    
-    // عملية الرفع
-    UploadTask uploadTask = FirebaseStorage.instance.ref().child(fileName).putFile(file);
-    TaskSnapshot snapshot = await uploadTask;
-    
-    // الحصول على الرابط الذي يراه الجميع
-    return await snapshot.ref.getDownloadURL();
-  } catch (e) {
-    throw Exception("Error uploading image: $e");
+
+  File? selectedImage;
+
+  Future<void> addPost(CommunityPostModel post) async {
+    try {
+      final userId = auth.currentUser?.uid;
+
+      if (userId == null) {
+        throw Exception("User not logged in");
+      }
+
+      String? imageUrl;
+
+      // لو فيه صورة
+      if (post.imageUrl != null && post.imageUrl!.isNotEmpty) {
+        imageUrl = await uploadPostsImage(File(post.imageUrl!));
+      }
+
+      await firestore.collection("communityPosts").add({
+        ...post.toMap(),
+
+        "userId": userId,
+
+        "imageUrl": imageUrl,
+
+        "timestamp": FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      throw Exception("Failed to add post: $e");
+    }
   }
-}
-  // جلب كل البوستات
+
+  Future<void> pickImage() async {
+    final picker = ImagePicker();
+
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+
+    if (pickedFile != null) {
+      selectedImage = File(pickedFile.path);
+    } else {
+      throw Exception("No image selected");
+    }
+  }
+
+  Future<String> uploadPostsImage(File imageFile) async {
+    try {
+      final supabase = Supabase.instance.client;
+
+      final currentUser = auth.currentUser;
+
+      if (currentUser == null) {
+        throw Exception('User not logged in');
+      }
+
+      final fileName =
+          'communityPosts/${currentUser.uid}/${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+      await supabase.storage
+          .from('communityPosts')
+          .upload(
+            fileName,
+            imageFile,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: false,
+            ),
+          );
+
+      final imageUrl = supabase.storage
+          .from('communityPosts')
+          .getPublicUrl(fileName);
+
+      return imageUrl;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<List<String>> getpostsImages(String userId) async {
+    final supabase = Supabase.instance.client;
+
+    final files = await supabase.storage
+        .from('communityPosts')
+        .list(path: userId);
+
+    return files.map((file) {
+      final path = 'communityPosts/$userId/${file.name}';
+
+      return supabase.storage.from('communityPosts').getPublicUrl(path);
+    }).toList();
+  }
+
   Future<List<CommunityPostModel>> fetchPosts() async {
-    final snapshot = await firestore
-        .collection("communityPosts")
-        .orderBy("timestamp", descending: true)
-        .get();
+    final snapshot =
+        await firestore
+            .collection("communityPosts")
+            .orderBy("timestamp", descending: true)
+            .get();
 
     return snapshot.docs
         .map((d) => CommunityPostModel.fromMap(d.data(), d.id))
         .toList();
   }
 
-  // جلب بوستات المستخدم فقط
   Future<List<CommunityPostModel>> fetchUserPosts() async {
     final userId = auth.currentUser?.uid;
+
     if (userId == null) return [];
 
-    final snapshot = await firestore
-        .collection("communityPosts")
-        .where("userId", isEqualTo: userId)
-        .orderBy("timestamp", descending: true)
-        .get();
+    final snapshot =
+        await firestore
+            .collection("communityPosts")
+            .where("userId", isEqualTo: userId)
+            .orderBy("timestamp", descending: true)
+            .get();
 
     return snapshot.docs
         .map((d) => CommunityPostModel.fromMap(d.data(), d.id))
         .toList();
   }
 
-  // إضافة بوست جديد مع معلومات المستخدم
-  Future<void> addPost(CommunityPostModel post) async {
-    final userId = auth.currentUser?.uid;
-    if (userId == null) throw Exception("User not logged in");
-
-    await firestore.collection("communityPosts").add({
-      ...post.toMap(),
-      "userId": userId,
-      "timestamp": FieldValue.serverTimestamp(),
-    });
-  }
-
-  // تحديث تصويت مع منع التصويت المتكرر
   Future<void> updateVote(String postId, String voteKey) async {
     final userId = auth.currentUser?.uid;
+
     if (userId == null) throw Exception("User not logged in");
 
     final docRef = firestore.collection("communityPosts").doc(postId);
 
     await firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(docRef);
+
       if (!snapshot.exists) return;
 
       final data = snapshot.data()!;
-      
-      // التحقق من أن المستخدم لم يصوت من قبل
-      final userVotes = Map<String, bool>.from(data["userVotes"]?[userId] ?? {});
-      
-      // إذا كان المستخدم قد صوت بالفعل لنفس الخيار
+
+      final userVotes = Map<String, bool>.from(
+        data["userVotes"]?[userId] ?? {},
+      );
+
       if (userVotes[voteKey] == true) {
-        // إلغاء التصويت
         final votes = Map<String, int>.from(data["votes"] ?? {});
+
         votes[voteKey] = (votes[voteKey] ?? 0) - 1;
-        
-        // إزالة تصويت المستخدم
+
         userVotes.remove(voteKey);
-        
+
         transaction.update(docRef, {
           "votes": votes,
+
           "userVotes.$userId": userVotes,
         });
-      } 
-      // إذا كان المستخدم يصوت لخيار جديد
-      else {
-        // إضافة التصويت الجديد
+      } else {
         final votes = Map<String, int>.from(data["votes"] ?? {});
+
         votes[voteKey] = (votes[voteKey] ?? 0) + 1;
-        
-        // تسجيل تصويت المستخدم
+
         userVotes[voteKey] = true;
-        
+
         transaction.update(docRef, {
           "votes": votes,
+
           "userVotes.$userId": userVotes,
         });
       }
     });
   }
 
-  // حذف بوست (للمستخدم فقط)
   Future<void> deletePost(String postId) async {
     final userId = auth.currentUser?.uid;
+
     if (userId == null) throw Exception("User not logged in");
 
     final docRef = firestore.collection("communityPosts").doc(postId);
+
     final doc = await docRef.get();
-    
+
     if (doc.exists && doc.data()?["userId"] == userId) {
       await docRef.delete();
     } else {
@@ -131,69 +200,78 @@ Future<String> uploadImage(String filePath) async {
     }
   }
 
-  // تحديث بوست (للمستخدم فقط)
   Future<void> updatePost(String postId, Map<String, dynamic> updates) async {
     final userId = auth.currentUser?.uid;
+
     if (userId == null) throw Exception("User not logged in");
 
     final docRef = firestore.collection("communityPosts").doc(postId);
+
     final doc = await docRef.get();
-    
+
     if (doc.exists && doc.data()?["userId"] == userId) {
       await docRef.update(updates);
     } else {
       throw Exception("You can only update your own posts");
     }
   }
-  // ==================== COMMENTS METHODS ====================
-  
-  // جلب تعليقات بوست معين
+
   Future<List<CommentModel>> fetchComments(String postId) async {
     try {
-      final snapshot = await firestore
-          .collection("comments")
-          .where("postId", isEqualTo: postId)
-          .orderBy("timestamp", descending: false) // ترتيب تصاعدي (الأقدم أولاً)
-          .get();
+      final snapshot =
+          await firestore
+              .collection("comments")
+              .where("postId", isEqualTo: postId)
+              .orderBy(
+                "timestamp",
+                descending: false,
+              ) // ترتيب تصاعدي (الأقدم أولاً)
+              .get();
 
       return snapshot.docs
           .map((d) => CommentModel.fromMap(d.data(), d.id))
           .toList();
     } catch (e) {
       print("Error fetching comments: $e");
+
       return [];
     }
   }
 
-  // إضافة تعليق جديد
   Future<void> addComment(CommentModel comment) async {
     final userId = auth.currentUser?.uid;
+
     if (userId == null) throw Exception("User not logged in");
 
     try {
       await firestore.collection("comments").add({
         "postId": comment.postId,
+
         "userId": userId,
+
         "userName": comment.userName,
+
         "text": comment.text,
+
         "timestamp": FieldValue.serverTimestamp(),
       });
     } catch (e) {
-      print("Error adding comment: $e");
       throw Exception("Failed to add comment: $e");
     }
   }
 
-  // حذف تعليق (للمستخدم فقط)
   Future<void> deleteComment(String commentId) async {
     final userId = auth.currentUser?.uid;
+
     if (userId == null) throw Exception("User not logged in");
 
     final docRef = firestore.collection("comments").doc(commentId);
+
     final doc = await docRef.get();
-    
+
     if (doc.exists) {
       final commentUserId = doc.data()?["userId"] as String?;
+
       if (commentUserId == userId) {
         await docRef.delete();
       } else {
@@ -204,35 +282,39 @@ Future<String> uploadImage(String filePath) async {
     }
   }
 
-  // حذف جميع تعليقات بوست (عند حذف البوست)
   Future<void> deleteCommentsForPost(String postId) async {
     try {
-      final snapshot = await firestore
-          .collection("comments")
-          .where("postId", isEqualTo: postId)
-          .get();
-      
+      final snapshot =
+          await firestore
+              .collection("comments")
+              .where("postId", isEqualTo: postId)
+              .get();
+
       for (var doc in snapshot.docs) {
         await doc.reference.delete();
       }
     } catch (e) {
+      // ignore: avoid_print
       print("Error deleting comments for post: $e");
     }
   }
 
-  // تحديث تعليق (للمستخدم فقط)
   Future<void> updateComment(String commentId, String newText) async {
     final userId = auth.currentUser?.uid;
+
     if (userId == null) throw Exception("User not logged in");
 
     final docRef = firestore.collection("comments").doc(commentId);
+
     final doc = await docRef.get();
-    
+
     if (doc.exists) {
       final commentUserId = doc.data()?["userId"] as String?;
+
       if (commentUserId == userId) {
         await docRef.update({
           "text": newText,
+
           "timestamp": FieldValue.serverTimestamp(),
         });
       } else {
@@ -243,3 +325,4 @@ Future<String> uploadImage(String filePath) async {
     }
   }
 }
+

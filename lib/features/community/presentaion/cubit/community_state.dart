@@ -18,7 +18,6 @@ class CommunityError extends CommunityState {
   CommunityError(this.message);
 }
 
-/// للتعليقات لو حابب تديرها من نفس الكيوبت
 class CommentsLoaded extends CommunityState {
   final String postId;
 
